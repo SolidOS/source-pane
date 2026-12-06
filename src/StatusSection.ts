@@ -9,12 +9,18 @@ type ErrorOptions = {
 }
 
 export function getStatusSection(root: ParentNode = document){
+  let errorFocusTarget: HTMLElement | null = null
+
   function showError(message: string, options: ErrorOptions = {}) {
     const statusSection = root.querySelector<HTMLElement>('.sourcePaneStatus')
     if (statusSection) {
       const currentError = statusSection.querySelector('solid-ui-error-state')
       // Preserve startup recovery actions when a background content request fails.
       if (currentError?.getAttribute('title') && !options.title) return
+      const activeElement = document.activeElement
+      errorFocusTarget = activeElement instanceof HTMLElement && !statusSection.contains(activeElement)
+        ? activeElement
+        : null
       statusSection.dataset.visible = 'true'
       render(html`
         <solid-ui-error-state title=${options.title ?? ''} message=${message} @close=${clearError}>
@@ -42,6 +48,11 @@ export function getStatusSection(root: ParentNode = document){
     if (statusSection) {
       statusSection.dataset.visible = 'false'
       render(nothing, statusSection)
+    }
+    const focusTarget = errorFocusTarget
+    errorFocusTarget = null
+    if (focusTarget?.isConnected && !focusTarget.hasAttribute('disabled')) {
+      focusTarget.focus()
     }
   }
 
