@@ -237,6 +237,7 @@ export default class SourceEditorCard extends WebComponent {
   }
 
   disconnectedCallback() {
+    this.updateDirtyState(false)
     super.disconnectedCallback()
     if (this._editor) {
       this._editor.destroy()

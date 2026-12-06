@@ -137,6 +137,15 @@ describe('source-pane-source-editor-card', () => {
     expect(card.shadowRoot.querySelector('.sourcePaneStatus solid-ui-error-state')).not.toBeNull()
   })
 
+  it('clears the shared dirty state when the editor is disconnected', () => {
+    const card = createCard()
+    card._dirtyState = true
+
+    card.disconnectedCallback()
+
+    expect(card.fileExplorerContext.setDirty).toHaveBeenCalledWith(false)
+  })
+
   it('queues editing and safely handles editor actions before initialization', async () => {
     const card = createCard()
 
