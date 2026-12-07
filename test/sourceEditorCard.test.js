@@ -4,6 +4,7 @@ import { DEFAULT_FILE_EXPLORER_CONTEXT, fileExplorerContext } from 'solid-ui'
 import { solidLogicSingleton } from 'solid-logic'
 import { graph, sym } from 'rdflib'
 import { sourceContext } from '../src/primitives/context'
+import { getStatusSection } from '../src/StatusSection'
 
 const { initializeEditor } = vi.hoisted(() => ({ initializeEditor: vi.fn(async () => {}) }))
 
@@ -11,6 +12,7 @@ vi.mock('solid-ui', async importOriginal => ({
   ...await importOriginal(),
   CodeEditor: class {
     initialize = initializeEditor
+    focusEditor () {}
     setAccessibility () {}
     setReadOnly () {}
     destroy () {}
@@ -19,10 +21,12 @@ vi.mock('solid-ui', async importOriginal => ({
 
 function deferred () {
   let resolve
-  const promise = new Promise(resolvePromise => {
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
     resolve = resolvePromise
+    reject = rejectPromise
   })
-  return { promise, resolve }
+  return { promise, resolve, reject }
 }
 
 beforeAll(async () => {
@@ -169,6 +173,72 @@ describe('source-pane-source-editor-card', () => {
     card.disconnectedCallback()
 
     expect(card.fileExplorerContext.setDirty).toHaveBeenCalledWith(false)
+  })
+
+  it('does not finish editor initialization after disconnecting', async () => {
+    const initialization = deferred()
+    initializeEditor.mockImplementationOnce(() => initialization.promise)
+    const manager = document.createElement('div')
+    const values = createCard()
+    new ContextProvider(manager, { context: sourceContext, initialValue: values.sourceContext })
+    new ContextProvider(manager, { context: fileExplorerContext, initialValue: values.fileExplorerContext })
+    const card = document.createElement('source-pane-source-editor-card')
+    const initialize = vi.spyOn(card, '_initializeEditor')
+    manager.append(card)
+    document.body.append(manager)
+
+    await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledOnce())
+    const pending = initialize.mock.results[0].value
+    const destroy = vi.spyOn(card.getEditor(), 'destroy')
+    manager.remove()
+    initialization.resolve()
+    await pending
+
+    expect(destroy).toHaveBeenCalledOnce()
+    expect(card._editor).toBeUndefined()
+    expect(card._editorReady).toBe(false)
+  })
+
+  it.each(['resolve', 'reject'])('preserves replacement initialization when a disconnected attempt settles with %s', async outcome => {
+    const first = deferred()
+    const second = deferred()
+    initializeEditor
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise)
+    const card = createCard()
+    const initialize = vi.spyOn(card, '_initializeEditor')
+    document.body.append(card)
+    await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledOnce())
+    const firstPending = initialize.mock.results[0].value
+    const firstEditor = card.getEditor()
+    const firstDirtyChanged = initializeEditor.mock.calls[0][4]
+
+    card.remove()
+    document.body.append(card)
+    await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledTimes(2))
+    const secondPending = initialize.mock.results.at(-1).value
+    const secondEditor = card.getEditor()
+    expect(secondEditor).not.toBe(firstEditor)
+    card.fileExplorerContext.setDirty.mockClear()
+
+    firstDirtyChanged(true)
+    if (outcome === 'reject') first.reject(new Error('stale initialization failed'))
+    else first.resolve()
+    await firstPending
+
+    expect(card._initializing).toBe(true)
+    expect(card.getEditor()).toBe(secondEditor)
+    expect(card._editorReady).toBe(false)
+    expect(card._editorError).toBe(false)
+    expect(card.fileExplorerContext.setDirty).not.toHaveBeenCalled()
+    expect(card.shadowRoot.querySelector('solid-ui-error-state')).toBeNull()
+
+    second.resolve()
+    await secondPending
+    expect(card._initializing).toBe(false)
+    expect(card._editorReady).toBe(true)
+    expect(card.getEditor()).toBe(secondEditor)
+    card.remove()
   })
 
   it('queues editing and safely handles editor actions before initialization', async () => {
@@ -398,6 +468,47 @@ describe('source-pane-source-editor-card', () => {
     expect(card.getOriginalContent()).toBe('fresh content')
   })
 
+  it('clears stale syntax errors when replacement content is synchronized', async () => {
+    const card = createCard()
+    const editor = {
+      setReadOnly: vi.fn(),
+      replaceContent: vi.fn(),
+      resetDirtyState: vi.fn(),
+      setLanguage: vi.fn(async () => {}),
+      destroy: vi.fn()
+    }
+    card._editor = editor
+    card._loadedResourceUri = card.sourceContext.resourceUri
+    document.body.append(card)
+    await card.updateComplete
+
+    card._syntaxError = true
+    const status = card.shadowRoot.querySelector('.sourcePaneStatus')
+    getStatusSection(card.shadowRoot).showError('Previous syntax error')
+    await card.updateComplete
+
+    card.sourceContext = {
+      ...card.sourceContext,
+      dataLoaded: false
+    }
+    await card.updated(new Map([['sourceContext', undefined]]))
+
+    card.sourceContext = {
+      ...card.sourceContext,
+      dataLoaded: true,
+      originalContent: 'replacement content'
+    }
+    await card.updated(new Map([['sourceContext', undefined]]))
+    await card.updateComplete
+
+    expect(editor.replaceContent).toHaveBeenCalledWith('replacement content')
+    expect(card._syntaxError).toBe(false)
+    expect(card.shadowRoot.querySelector('section')?.getAttribute('aria-invalid')).toBeNull()
+    expect(card.shadowRoot.querySelector('.sourcePaneStatus solid-ui-error-state')).toBeNull()
+    expect(status.dataset.visible).toBe('false')
+    card.remove()
+  })
+
   it('leaves editing mode when synchronizing a new resource', async () => {
     const card = createCard()
     const editor = {
@@ -462,6 +573,35 @@ describe('source-pane-source-editor-card', () => {
 
     expect(editor.replaceContent).toHaveBeenCalledTimes(1)
     expect(editor.replaceContent).toHaveBeenCalledWith('content three')
+  })
+
+  it('does not apply synchronization after the editor disconnects', async () => {
+    const language = deferred()
+    const card = createCard()
+    const editor = {
+      setReadOnly: vi.fn(),
+      replaceContent: vi.fn(),
+      resetDirtyState: vi.fn(),
+      setLanguage: vi.fn(() => language.promise),
+      destroy: vi.fn()
+    }
+    card._editor = editor
+    card._loadedResourceUri = card.sourceContext.resourceUri
+    card.sourceContext = {
+      ...card.sourceContext,
+      resourceUri: 'https://example.test/two.txt',
+      originalContent: 'content two',
+      editorMetadata: { contentType: 'text/plain', eTag: '"two"' }
+    }
+
+    const update = card.updated(new Map([['sourceContext', undefined]]))
+    await vi.waitFor(() => expect(editor.setLanguage).toHaveBeenCalledOnce())
+    card.disconnectedCallback()
+    language.resolve()
+    await update
+
+    expect(editor.replaceContent).not.toHaveBeenCalled()
+    expect(editor.resetDirtyState).not.toHaveBeenCalled()
   })
 
   it.each(['success', 'metadata failure', 'PUT failure', 'conflict', 'syntax error'])(
