@@ -53,6 +53,7 @@ function createEditorCard () {
     store: new LiveStore([]),
     subjectUri: source.resourceUri,
     pane: undefined,
+    layout: 'desktop' as const,
     isDirty: false,
     canEdit: true,
     registerEditor: vi.fn(() => vi.fn()),
@@ -85,6 +86,9 @@ describe('Source-pane accessibility', () => {
 
     expect(card.shadowRoot!.querySelector('.sourcePaneSaveButton')).not.toBeNull()
     expect(card.shadowRoot!.querySelector('.sourcePaneCancelButton')).not.toBeNull()
+    const actions = card.shadowRoot!.querySelector('.sourcePaneEditorFooter')
+    expect(actions?.getAttribute('role')).toBe('group')
+    expect(actions?.getAttribute('aria-label')).toBe('Source editor actions')
     expect((await axe(card)).violations).toEqual([])
   })
 

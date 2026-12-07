@@ -8,6 +8,8 @@ type ErrorOptions = {
   onRetry?: () => void
 }
 
+let nextStatusId = 0
+
 export function getStatusSection(root: ParentNode = document){
   let errorFocusTarget: HTMLElement | null = null
 
@@ -56,9 +58,10 @@ export function getStatusSection(root: ParentNode = document){
     }
   }
 
-  function renderStatusSection() {
+  function renderStatusSection(id = 'source-pane-status') {
     return html`
       <section
+        id=${id || `source-pane-status-${++nextStatusId}`}
         class="sourcePaneStatus"
         data-visible="false"
         role="status"
