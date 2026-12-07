@@ -134,7 +134,32 @@ describe('source-pane-source-editor-card', () => {
 
     const section = card.shadowRoot.querySelector('section')
     expect(section?.getAttribute('aria-busy')).toBe('false')
+    expect(section?.getAttribute('aria-describedby'))
+      .toBe(card.shadowRoot.querySelector('.sourcePaneStatus')?.id)
     expect(card.shadowRoot.querySelector('.sourcePaneStatus solid-ui-error-state')).not.toBeNull()
+  })
+
+  it('offers an accessible retry when editor initialization fails', async () => {
+    initializeEditor.mockRejectedValueOnce(new Error('editor unavailable'))
+    const manager = document.createElement('div')
+    const values = createCard()
+    new ContextProvider(manager, { context: sourceContext, initialValue: values.sourceContext })
+    new ContextProvider(manager, { context: fileExplorerContext, initialValue: values.fileExplorerContext })
+    const card = document.createElement('source-pane-source-editor-card')
+    manager.append(card)
+    document.body.append(manager)
+
+    await vi.waitFor(() => expect(card._editorError).toBe(true))
+    await card.updateComplete
+    const retry = card.shadowRoot.querySelector('solid-ui-error-state button')
+    expect(retry).not.toBeNull()
+    expect(retry?.textContent).toBe('Try again')
+
+    retry?.click()
+
+    await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(card._editorReady).toBe(true))
+    expect(card._editorError).toBe(false)
   })
 
   it('clears the shared dirty state when the editor is disconnected', () => {
@@ -501,6 +526,7 @@ describe('source-pane-source-editor-card', () => {
       await card.updateComplete
       expect(card.shadowRoot.querySelector('.sourcePaneSaveButton')).toBeNull()
       expect(sourcePane.hasAttribute('data-preserve-pane-on-resize')).toBe(false)
+      expect(editor.focusEditor).toHaveBeenCalled()
     } else {
       expect(card.sourceContext.updateContent).not.toHaveBeenCalled()
       expect(fetchMetadata).not.toHaveBeenCalled()
@@ -524,6 +550,10 @@ describe('source-pane-source-editor-card', () => {
       if (outcome === 'syntax error') {
         expect(webOperation).not.toHaveBeenCalled()
         expect(message).not.toBe('Syntax error: fix the document before saving.')
+        expect(card.shadowRoot.querySelector('section')?.getAttribute('aria-invalid')).toBe('true')
+        expect(card.shadowRoot.querySelector('section')?.getAttribute('aria-errormessage')).toBe(
+          card.shadowRoot.querySelector('section')?.getAttribute('aria-describedby')
+        )
       }
     }
     expect(card.shadowRoot.querySelector('.sourcePaneStatusMessage')).toBeNull()
@@ -583,5 +613,30 @@ describe('source-pane-source-editor-card', () => {
     card.fileExplorerContext = { store: undefined, subjectUri: undefined }
 
     await expect(card.saveBack()).rejects.toThrow('fileExplorerContext.store')
+  })
+
+  it('returns focus to the editor after canceling changes', async () => {
+    const card = createCard()
+    const editor = {
+      focusEditor: vi.fn(),
+      setReadOnly: vi.fn(),
+      replaceContent: vi.fn(),
+      resetDirtyState: vi.fn(),
+      setLanguage: vi.fn(async () => {}),
+      getValue: vi.fn(() => 'draft'),
+      destroy: vi.fn()
+    }
+    card._editor = editor
+    card._editorReady = true
+    document.body.appendChild(card)
+    await card.updateComplete
+    card.beginEditing()
+    await card.updateComplete
+
+    await card.cancelHandler()
+    await card.updateComplete
+
+    expect(editor.focusEditor).toHaveBeenCalled()
+    expect(card.shadowRoot.querySelector('.sourcePaneCancelButton')).toBeNull()
   })
 })
