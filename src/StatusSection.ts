@@ -19,8 +19,16 @@ export function getStatusSection(root: ParentNode = document){
       const currentError = statusSection.querySelector('solid-ui-error-state')
       // Preserve startup recovery actions when a background content request fails.
       if (currentError?.getAttribute('title') && !options.title) return
-      const activeElement = document.activeElement
-      errorFocusTarget = activeElement instanceof HTMLElement && !statusSection.contains(activeElement)
+      let activeElement = statusSection.ownerDocument.activeElement
+      while (activeElement?.shadowRoot?.activeElement) {
+        activeElement = activeElement.shadowRoot.activeElement
+      }
+      let focusAncestor: Node | null = activeElement
+      while (focusAncestor && focusAncestor !== statusSection) {
+        focusAncestor = focusAncestor.parentNode
+          ?? (focusAncestor instanceof ShadowRoot ? focusAncestor.host : null)
+      }
+      errorFocusTarget = activeElement instanceof HTMLElement && focusAncestor !== statusSection
         ? activeElement
         : null
       statusSection.dataset.visible = 'true'

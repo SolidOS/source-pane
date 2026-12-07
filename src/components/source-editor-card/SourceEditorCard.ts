@@ -217,7 +217,10 @@ export default class SourceEditorCard extends WebComponent {
       const { showError } = getStatusSection(this._statusRoot())
       showError(`Error loading code editor: ${err instanceof Error ? err.message : String(err)}`, {
         title: 'Could not load the source editor',
-        onRetry: () => { void this._initializeEditor() }
+        onRetry: async () => {
+          await this._initializeEditor()
+          if (this._editorReady) this._focusEditorAfterUpdate()
+        }
       })
     } finally {
       this._initializing = false
