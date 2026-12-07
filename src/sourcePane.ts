@@ -14,6 +14,8 @@ import './sourcePane.css'
 import 'solid-ui/components/dialogs-root'
 import './components/source-provider/SourceProvider'
 
+let nextSourcePaneStatusId = 0
+
 const pane = {
   icon: icons.iconBase + 'noun_109873.svg', // noun_109873_51A7F9.svg
 
@@ -102,10 +104,12 @@ const pane = {
 
   render: function (subject: NamedNode, context: DataBrowserContext) {
     const { renderStatusSection } = getStatusSection()
+    const statusId = `source-pane-status-${++nextSourcePaneStatusId}`
     const sourcePane = context.dom.createElement('div')
     sourcePane.setAttribute('class', 'sourcePane')
     sourcePane.setAttribute('role', 'region')
     sourcePane.setAttribute('aria-label', `Source pane for ${subject.uri}`)
+    sourcePane.setAttribute('aria-describedby', statusId)
     sourcePane.setAttribute('aria-busy', 'true')
     const hasDialogsRoot = Boolean(context.dom.querySelector('solid-ui-dialogs-root'))
 
@@ -114,7 +118,7 @@ const pane = {
           .context=${context}
           .subject=${subject}
         ></source-pane-source-provider>
-        ${renderStatusSection()}
+        ${renderStatusSection(statusId)}
         ${hasDialogsRoot ? '' : html`<solid-ui-dialogs-root></solid-ui-dialogs-root>`}
       `, sourcePane)
 

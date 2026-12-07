@@ -12,6 +12,8 @@ import { getStatusSection } from '../../StatusSection'
 import { compactable } from '../../compactableFormats'
 import { sourceContext, SourceContext } from '../../primitives/context'
 
+let nextSourceEditorStatusId = 0
+
 @customElement('source-pane-source-editor-card')
 export default class SourceEditorCard extends WebComponent {
   static styles = styles
@@ -22,15 +24,20 @@ export default class SourceEditorCard extends WebComponent {
   private _loadedResourceUri?: string
   private _dirtyState = false
   private _initializing = false
+  private _lifecycleGeneration = 0
   private _syncGeneration = 0
   private _syncQueue: Promise<void> = Promise.resolve()
   private _editingRequested = false
+  private readonly _statusId = `source-pane-status-${++nextSourceEditorStatusId}`
 
   @state()
   accessor _editorReady = false
 
   @state()
   accessor _editorError = false
+
+  @state()
+  accessor _syntaxError = false
 
   private _isEditing = false
   
@@ -114,7 +121,7 @@ export default class SourceEditorCard extends WebComponent {
     this.requestUpdate()
   }
 
-  private async _getViewContent() {
+  private _getViewContent() {
     const sourceContext = this._requireSourceContext()
     return {
       content: sourceContext.originalContent ?? '',
@@ -123,7 +130,9 @@ export default class SourceEditorCard extends WebComponent {
   }
 
   private async _syncEditorToCurrentView (syncGeneration?: number) {
-    if (!this._editor) return
+    const editor = this._editor
+    const lifecycleGeneration = this._lifecycleGeneration
+    if (!editor) return
 
     this.updateEditingState(false)
     const sourceContext = this._requireSourceContext()
@@ -131,11 +140,17 @@ export default class SourceEditorCard extends WebComponent {
     this._originalContentType = sourceContext.editorMetadata.contentType
     const content = sourceContext.originalContent ?? ''
     const contentType = this._originalContentType ?? 'text/turtle'
-    await this._editor.setLanguage(contentType)
-    if (syncGeneration !== undefined && syncGeneration !== this._syncGeneration) return
+    await editor.setLanguage(contentType)
+    if (
+      lifecycleGeneration !== this._lifecycleGeneration ||
+      editor !== this._editor ||
+      (syncGeneration !== undefined && syncGeneration !== this._syncGeneration)
+    ) return
+    this._syntaxError = false
+    getStatusSection(this._statusRoot()).clearError()
     this.setReadOnly(true)
-    this._editor.replaceContent(content)
-    this._editor.resetDirtyState()
+    editor.replaceContent(content)
+    editor.resetDirtyState()
     this.updateDirtyState(false)
   }
 
@@ -162,6 +177,7 @@ export default class SourceEditorCard extends WebComponent {
     this._editor?.resetDirtyState()
     this.updateDirtyState(false)
     this.updateEditingState(false)
+    this._syntaxError = false
     this.setReadOnly(true)
   }
 
@@ -177,19 +193,25 @@ export default class SourceEditorCard extends WebComponent {
     this._initializing = true
     this._editorError = false
     getStatusSection(this._statusRoot()).clearError()
+    const lifecycleGeneration = this._lifecycleGeneration
+    let editor: CodeEditor | undefined
+    const isCurrent = () =>
+      lifecycleGeneration === this._lifecycleGeneration && editor === this._editor
     try {
       const { CodeEditor } = await import('solid-ui')
+      if (!isCurrent()) return
       this._originalContent = sourceContext.originalContent
       this._originalContentType = sourceContext.editorMetadata.contentType
-      this._editor = new CodeEditor()
-      const { content, contentType } = await this._getViewContent()
+      editor = new CodeEditor()
+      this._editor = editor
+      const { content, contentType } = this._getViewContent()
       try {
-        await this._editor.initialize(
+        await editor.initialize(
           sourcePaneEditor,
           content,
           contentType,
           'dark',
-          dirty => { this.updateDirtyState(dirty) },
+          dirty => { if (isCurrent()) this.updateDirtyState(dirty) },
           {
             label: this._editorLabel(),
             description: 'Source content. This content is read-only until Edit is selected.'
@@ -198,24 +220,37 @@ export default class SourceEditorCard extends WebComponent {
       } catch (err) {
         throw new Error(`Error initializing code editor: ${err instanceof Error ? err.message : String(err)}`)
       }
+      if (!isCurrent()) return
       this._editorReady = true
       this._loadedResourceUri = sourceContext.resourceUri
       this.setReadOnly(true)
       if (this._editingRequested) this.beginEditing()
     } catch (err) {
+      if (!isCurrent()) return
       this._editorReady = false
       this._editorError = true
       this._editor?.destroy()
       this._editor = undefined
       const { showError } = getStatusSection(this._statusRoot())
-      showError(`Error loading code editor: ${err instanceof Error ? err.message : String(err)}`)
+      showError(`Error loading code editor: ${err instanceof Error ? err.message : String(err)}`, {
+        title: 'Could not load the source editor',
+        onRetry: async () => {
+          await this._initializeEditor()
+          if (this._editorReady) this._focusEditorAfterUpdate()
+        }
+      })
     } finally {
-      this._initializing = false
+      if (lifecycleGeneration === this._lifecycleGeneration) this._initializing = false
     }
   }
 
   async firstUpdated () {
     await this._initializeEditor()
+  }
+
+  connectedCallback() {
+    super.connectedCallback()
+    if (this.hasUpdated) this.requestUpdate('sourceContext')
   }
 
   protected async updated (changedProperties: Map<string, unknown>) {
@@ -237,6 +272,9 @@ export default class SourceEditorCard extends WebComponent {
   }
 
   disconnectedCallback() {
+    this._lifecycleGeneration++
+    this._syncGeneration++
+    this.updateDirtyState(false)
     super.disconnectedCallback()
     if (this._editor) {
       this._editor.destroy()
@@ -271,7 +309,9 @@ export default class SourceEditorCard extends WebComponent {
     const contentType = this._originalContentType ?? sourceContext.editorMetadata.contentType ?? 'text/turtle'
     const eTag = sourceContext.editorMetadata.eTag
     const saveSubject = subject
+    this._syntaxError = false
     if (!checkSyntax(store, saveSubject as any, data, contentType, saveSubject as any, this._statusRoot())) {
+      this._syntaxError = true
       return
     }
     const options: { data: string; contentType: string | undefined; headers?: { 'if-match': string } } = { data, contentType }
@@ -291,6 +331,7 @@ export default class SourceEditorCard extends WebComponent {
       this._originalContent = data
       sourceContext.updateContent(data)
     }
+    this._syntaxError = false
 
     let refreshError: unknown
     try {
@@ -358,7 +399,7 @@ export default class SourceEditorCard extends WebComponent {
 
     if (this._isEditing) {
       return html`
-        <div class="sourcePaneEditorFooter">
+        <div class="sourcePaneEditorFooter" role="group" aria-label="Source editor actions">
           <solid-ui-button class="sourcePaneCancelButton" variant="secondary" @click=${this.cancelHandler}>Cancel</solid-ui-button>
           <solid-ui-button class="sourcePaneSaveButton" variant="primary" @click=${this.saveBack}>Save Changes</solid-ui-button>
         </div>
@@ -367,7 +408,7 @@ export default class SourceEditorCard extends WebComponent {
 
     if (showPrettyButton) {
       return html`
-        <div class="sourcePaneEditorFooter">
+        <div class="sourcePaneEditorFooter" role="group" aria-label="Source editor actions">
           <solid-ui-button class="sourcePanePrettyButton" variant="secondary" @click=${this.prettyHandler}>Prettify</solid-ui-button>
         </div>
       `
@@ -388,6 +429,9 @@ export default class SourceEditorCard extends WebComponent {
         role="region"
         aria-busy=${ready || this._editorError ? 'false' : 'true'}
         aria-label=${this._editorLabel()}
+        aria-describedby=${this._statusId}
+        aria-invalid=${this._syntaxError ? 'true' : nothing}
+        aria-errormessage=${this._syntaxError ? this._statusId : nothing}
       >
         ${ready || this._editorError ? nothing : html`
           <div class="sourcePaneCardLoadingMessage" role="status">
@@ -395,7 +439,7 @@ export default class SourceEditorCard extends WebComponent {
           </div>
         `}
         <div class="sourcePaneEditor"></div>
-        ${getStatusSection(this.shadowRoot ?? this.closest('.sourcePane') ?? this).renderStatusSection()}
+        ${getStatusSection(this.shadowRoot ?? this.closest('.sourcePane') ?? this).renderStatusSection(this._statusId)}
         ${this.renderFooter()}
       </section>
     `

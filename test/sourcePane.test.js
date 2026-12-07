@@ -216,6 +216,9 @@ describe('source-pane', () => {
     expect(rendered).not.toBeNull()
     expect(rendered.className).toBe('sourcePane')
     expect(rendered.getAttribute('class')).toBe('sourcePane')
+    const status = rendered.querySelector('.sourcePaneStatus')
+    expect(rendered.getAttribute('aria-describedby')).toBe(status?.id)
+    expect(status?.id).toMatch(/^source-pane-status-\d+$/)
     expect(rendered.querySelector('source-pane-source-provider')).not.toBeNull()
     expect(rendered.querySelector('source-pane-source-editor-card')).toBeNull()
 

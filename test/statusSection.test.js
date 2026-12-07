@@ -35,6 +35,21 @@ describe('Source Pane status section', () => {
     expect(root.querySelector('.sourcePaneStatus').dataset.visible).toBe('false')
   })
 
+  it('restores focus to the initiating control when an error is dismissed', () => {
+    const root = document.createElement('div')
+    const initiatingControl = document.createElement('button')
+    root.append(initiatingControl)
+    document.body.append(root)
+    const status = getStatusSection(root)
+    render(status.renderStatusSection(), root)
+
+    initiatingControl.focus()
+    status.showError('Unable to save')
+    root.querySelector('solid-ui-error-state').dispatchEvent(new CustomEvent('close'))
+
+    expect(document.activeElement).toBe(initiatingControl)
+  })
+
   it('renders non-error messages as a status and clears previous errors', () => {
     const root = document.createElement('div')
     document.body.append(root)
