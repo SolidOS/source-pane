@@ -22,6 +22,7 @@ export default class SourceEditorCard extends WebComponent {
   private _originalContent?: string
   private _originalContentType?: string
   private _loadedResourceUri?: string
+  private _failedResourceUri?: string
   private _dirtyState = false
   private _initializing = false
   private _lifecycleGeneration = 0
@@ -192,6 +193,7 @@ export default class SourceEditorCard extends WebComponent {
 
     this._initializing = true
     this._editorError = false
+    this._failedResourceUri = undefined
     getStatusSection(this._statusRoot()).clearError()
     const lifecycleGeneration = this._lifecycleGeneration
     let editor: CodeEditor | undefined
@@ -223,6 +225,7 @@ export default class SourceEditorCard extends WebComponent {
       if (!isCurrent()) return
       this._editorReady = true
       sourceContext.updateEditorAvailability(true)
+      this._failedResourceUri = undefined
       this._loadedResourceUri = sourceContext.resourceUri
       this.setReadOnly(true)
       if (this._editingRequested) this.beginEditing()
@@ -231,6 +234,7 @@ export default class SourceEditorCard extends WebComponent {
       this._editorReady = false
       sourceContext.updateEditorAvailability(false)
       this._editorError = true
+      this._failedResourceUri = sourceContext.resourceUri
       this._editor?.destroy()
       this._editor = undefined
       const { showError } = getStatusSection(this._statusRoot())
@@ -256,15 +260,26 @@ export default class SourceEditorCard extends WebComponent {
   }
 
   protected async updated (changedProperties: Map<string, unknown>) {
-    if (changedProperties.has('sourceContext') && !this.sourceContext?.dataLoaded) {
+    const sourceContextChanged = changedProperties.has('sourceContext')
+    const resourceChangedAfterFailure = sourceContextChanged &&
+      this._editorError &&
+      this._failedResourceUri !== this.sourceContext?.resourceUri
+
+    if (resourceChangedAfterFailure) {
+      this._editorError = false
+      this._failedResourceUri = undefined
+    }
+
+    if (sourceContextChanged && !this.sourceContext?.dataLoaded) {
       this._loadedResourceUri = undefined
       return
     }
 
-    if ((!changedProperties.has('sourceContext') && !changedProperties.has('fileExplorerContext')) ||
+    if ((!sourceContextChanged && !changedProperties.has('fileExplorerContext')) ||
       !this.sourceContext?.dataLoaded) return
 
     if (!this._editor) {
+      if (this._editorError) return
       this._editorError = false
       await this._initializeEditor()
     } else if (this._loadedResourceUri !== this.sourceContext.resourceUri) {
@@ -283,6 +298,7 @@ export default class SourceEditorCard extends WebComponent {
       this._editor = undefined
     }
     this._editorReady = false
+    this._failedResourceUri = undefined
     this._dirtyState = false
     this._initializing = false
     this._loadedResourceUri = undefined

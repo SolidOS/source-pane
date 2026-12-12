@@ -239,8 +239,7 @@ export default class SourceProvider extends WebComponent {
       changedProperties.has('dataLoaded') ||
       changedProperties.has('originalContent') ||
       changedProperties.has('sourcePaneState') ||
-      changedProperties.has('editorMetadata') ||
-      changedProperties.has('editorAvailable')
+      changedProperties.has('editorMetadata')
     ) {
       this.refreshSourceContextValue()
     }

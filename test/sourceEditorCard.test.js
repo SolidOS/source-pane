@@ -145,6 +145,25 @@ describe('source-pane-source-editor-card', () => {
     expect(card.sourceContext.updateEditorAvailability).toHaveBeenCalledWith(false)
   })
 
+  it('keeps the initialization error when availability changes republish the source context', async () => {
+    initializeEditor.mockRejectedValueOnce(new Error('editor unavailable'))
+    const values = createCard()
+    const card = document.createElement('source-pane-source-editor-card')
+    card.sourceContext = values.sourceContext
+    card.fileExplorerContext = values.fileExplorerContext
+    document.body.append(card)
+
+    await vi.waitFor(() => expect(card._editorError).toBe(true))
+    const initializeCalls = initializeEditor.mock.calls.length
+
+    card.sourceContext = { ...card.sourceContext }
+    await card.updateComplete
+
+    expect(initializeEditor).toHaveBeenCalledTimes(initializeCalls)
+    expect(card._editorError).toBe(true)
+    expect(card.shadowRoot.querySelector('solid-ui-error-state')).not.toBeNull()
+  })
+
   it('offers an accessible retry when editor initialization fails', async () => {
     initializeEditor.mockRejectedValueOnce(new Error('editor unavailable'))
     const manager = document.createElement('div')
