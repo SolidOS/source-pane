@@ -170,6 +170,19 @@ describe('source-pane-source-provider', () => {
     expect(context.registerEditor).toHaveBeenCalledTimes(1)
   })
 
+  it('does not register an editor when loading the source fails', async () => {
+    fetchContentAndMetadata.mockRejectedValueOnce(new Error('source unavailable'))
+    const provider = createProvider()
+    const context = createFileExplorerContext()
+    provider.fileExplorerContext = context
+    document.body.appendChild(provider)
+
+    await flushUpdates(provider)
+
+    expect(provider.dataLoaded).toBe(false)
+    expect(context.registerEditor).not.toHaveBeenCalled()
+  })
+
   it('forwards the registered editing action to the editor card', async () => {
     const provider = createProvider()
     const context = createFileExplorerContext()

@@ -222,12 +222,14 @@ export default class SourceEditorCard extends WebComponent {
       }
       if (!isCurrent()) return
       this._editorReady = true
+      sourceContext.updateEditorAvailability(true)
       this._loadedResourceUri = sourceContext.resourceUri
       this.setReadOnly(true)
       if (this._editingRequested) this.beginEditing()
     } catch (err) {
       if (!isCurrent()) return
       this._editorReady = false
+      sourceContext.updateEditorAvailability(false)
       this._editorError = true
       this._editor?.destroy()
       this._editor = undefined

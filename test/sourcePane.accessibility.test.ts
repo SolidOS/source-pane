@@ -46,6 +46,7 @@ function createEditorCard () {
     sourcePaneState: { broken: false },
     editorMetadata: { contentType: 'text/turtle', eTag: '"123"' },
     updateSourcePaneState: vi.fn(),
+    updateEditorAvailability: vi.fn(),
     updateContent: vi.fn(),
     updateMetadata: vi.fn()
   }

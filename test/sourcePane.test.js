@@ -2,6 +2,24 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContextProvider } from '@lit/context'
 import { fileExplorerContext } from 'solid-ui'
 
+const { fetchContentAndMetadata } = vi.hoisted(() => ({
+  fetchContentAndMetadata: vi.fn()
+}))
+
+vi.mock('solid-logic', async importOriginal => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    solidLogicSingleton: {
+      ...actual.solidLogicSingleton,
+      resource: {
+        ...actual.solidLogicSingleton.resource,
+        fetchContentAndMetadata
+      }
+    }
+  }
+})
+
 let sourcePane
 
 beforeAll(async () => {
@@ -42,6 +60,10 @@ describe('source-pane', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     vi.clearAllMocks()
+    fetchContentAndMetadata.mockResolvedValue({
+      content: 'content',
+      metadata: { contentType: 'text/turtle', eTag: '"one"' }
+    })
   })
 
   it.each(['file.js', 'module.mjs', 'module.cjs', 'script.JS?version=1#test'])('offers and focuses Source for %s without MIME metadata', path => {

@@ -52,6 +52,7 @@ describe('source-pane-source-editor-card', () => {
         eTag: '"123"'
       },
       updateSourcePaneState: vi.fn(),
+      updateEditorAvailability: vi.fn(),
       updateContent: vi.fn(),
       updateMetadata: vi.fn()
     }
@@ -141,6 +142,7 @@ describe('source-pane-source-editor-card', () => {
     expect(section?.getAttribute('aria-describedby'))
       .toBe(card.shadowRoot.querySelector('.sourcePaneStatus')?.id)
     expect(card.shadowRoot.querySelector('.sourcePaneStatus solid-ui-error-state')).not.toBeNull()
+    expect(card.sourceContext.updateEditorAvailability).toHaveBeenCalledWith(false)
   })
 
   it('offers an accessible retry when editor initialization fails', async () => {
@@ -164,6 +166,7 @@ describe('source-pane-source-editor-card', () => {
     await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect(card._editorReady).toBe(true))
     expect(card._editorError).toBe(false)
+    expect(card.sourceContext.updateEditorAvailability).toHaveBeenCalledWith(true)
   })
 
   it('clears the shared dirty state when the editor is disconnected', () => {

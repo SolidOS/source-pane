@@ -32,6 +32,7 @@ function createSourceContextValue(input: {
   sourcePaneState: SourcePaneState
   editorMetadata: EditorMetadata
   updateSourcePaneState: SourceProvider['updateSourcePaneState']
+  updateEditorAvailability: SourceProvider['updateEditorAvailability']
   updateContent: SourceProvider['updateOriginalContent']
   updateMetadata: SourceProvider['updateEditorMetadata']
 }): SourceContext {
@@ -42,6 +43,7 @@ function createSourceContextValue(input: {
     sourcePaneState: input.sourcePaneState,
     editorMetadata: input.editorMetadata,
     updateSourcePaneState: input.updateSourcePaneState,
+    updateEditorAvailability: input.updateEditorAvailability,
     updateContent: input.updateContent,
     updateMetadata: input.updateMetadata,
   }
@@ -68,6 +70,9 @@ export default class SourceProvider extends WebComponent {
   accessor sourcePaneState: SourcePaneState = createDefaultSourcePaneState()
 
   @state()
+  accessor editorAvailable = true
+
+  @state()
   accessor editorMetadata: EditorMetadata = createDefaultEditorMetadata()
 
   @provide({ context: sourceContext })
@@ -78,6 +83,7 @@ export default class SourceProvider extends WebComponent {
     sourcePaneState: createDefaultSourcePaneState(),
     editorMetadata: createDefaultEditorMetadata(),
     updateSourcePaneState: () => {},
+    updateEditorAvailability: () => {},
     updateContent: () => {},
     updateMetadata: () => {},
   })
@@ -96,8 +102,10 @@ export default class SourceProvider extends WebComponent {
 
       this.originalContent = content
       this.updateEditorMetadata(metadata)
+      this.editorAvailable = true
       this.dataLoaded = true
     } catch (error: any) {
+      this.editorAvailable = false
       warn('Failed to load source content', error)
       if (!this.isConnected) return
       const { showError } = getStatusSection(this.closest('.sourcePane') ?? this)
@@ -119,6 +127,7 @@ export default class SourceProvider extends WebComponent {
       sourcePaneState: this.sourcePaneState,
       editorMetadata: this.editorMetadata,
       updateSourcePaneState: this.updateSourcePaneState,
+      updateEditorAvailability: this.updateEditorAvailability,
       updateContent,
       updateMetadata: this.updateEditorMetadata,
     })
@@ -138,6 +147,11 @@ export default class SourceProvider extends WebComponent {
 
   updateOriginalContent = (content: string) => {
     this.originalContent = content
+  }
+
+  updateEditorAvailability = (available: boolean) => {
+    if (this.editorAvailable === available) return
+    this.editorAvailable = available
   }
 
   updateEditorMetadata = (metadata: EditorMetadata) => {
@@ -169,7 +183,15 @@ export default class SourceProvider extends WebComponent {
 
     const context = this.fileExplorerContext
     const registerEditor = !context || context === DEFAULT_FILE_EXPLORER_CONTEXT ? undefined : context.registerEditor
+    const shouldRegister = !!registerEditor && this.dataLoaded && this.editorAvailable
     // Context values change with dirty/editing state; the provider's registrar is stable.
+    if (!shouldRegister) {
+      this.unregisterEditor?.()
+      this.unregisterEditor = undefined
+      this.registeredWith = undefined
+      return
+    }
+
     if (this.registeredWith === registerEditor) return
 
     this.unregisterEditor?.()
@@ -207,6 +229,7 @@ export default class SourceProvider extends WebComponent {
     if (changedProperties.has('context') || changedProperties.has('subject')) {
       this.loadGeneration++
       this.dataLoaded = false
+      this.editorAvailable = false
     }
 
     if (
@@ -215,7 +238,8 @@ export default class SourceProvider extends WebComponent {
       changedProperties.has('dataLoaded') ||
       changedProperties.has('originalContent') ||
       changedProperties.has('sourcePaneState') ||
-      changedProperties.has('editorMetadata')
+      changedProperties.has('editorMetadata') ||
+      changedProperties.has('editorAvailable')
     ) {
       this.refreshSourceContextValue()
     }
