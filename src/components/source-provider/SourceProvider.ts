@@ -105,6 +105,7 @@ export default class SourceProvider extends WebComponent {
       this.editorAvailable = true
       this.dataLoaded = true
     } catch (error: any) {
+      if (this.subject?.uri !== subjectUri || loadGeneration !== this.loadGeneration) return
       this.editorAvailable = false
       warn('Failed to load source content', error)
       if (!this.isConnected) return
