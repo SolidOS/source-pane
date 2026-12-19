@@ -4,7 +4,6 @@
  **
 */
 import { NamedNode, Util } from 'rdflib'
-import { icons } from 'solid-ui'
 import { DataBrowserContext, NewPaneOptions } from 'pane-registry'
 import * as mime from 'mime-types'
 import { html, render as litRender } from 'lit'
@@ -14,10 +13,12 @@ import './sourcePane.css'
 import 'solid-ui/components/dialogs-root'
 import './components/source-provider/SourceProvider'
 
+const sourceIcon = new URL('./icons/file-code-corner.svg', import.meta.url).href
+
 let nextSourcePaneStatusId = 0
 
 const pane = {
-  icon: icons.iconBase + 'noun_109873.svg', // noun_109873_51A7F9.svg
+  icon: sourceIcon,
 
   name: 'source',
 
