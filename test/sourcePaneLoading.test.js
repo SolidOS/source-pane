@@ -48,6 +48,7 @@ describe('source editor loading failures', () => {
   it('does not report a later failure in another pane', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const first = createPane()
+    await Promise.resolve()
     first.remove()
     const second = createPane()
     await vi.waitFor(() => expect(second.querySelector('solid-ui-error-state')).not.toBeNull())
