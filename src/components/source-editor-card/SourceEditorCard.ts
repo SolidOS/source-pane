@@ -3,7 +3,13 @@ import { consume } from '@lit/context'
 import { customElement, property, query, state } from 'lit/decorators.js'
 import { NamedNode, parse, serialize } from 'rdflib'
 import { WebComponent, type CodeEditor } from 'solid-ui'
-import { DEFAULT_FILE_EXPLORER_CONTEXT, fileExplorerContext } from 'solid-ui'
+import {
+  DEFAULT_FILE_EXPLORER_CONTEXT,
+  DEFAULT_PROVIDER_CONTEXT,
+  fileExplorerContext,
+  providerContext,
+  type ProviderContext
+} from 'solid-ui'
 import { solidLogicSingleton } from 'solid-logic'
 import 'solid-ui/components/button'
 import { checkSyntax, happy } from '../../helpers'
@@ -52,6 +58,10 @@ export default class SourceEditorCard extends WebComponent {
   @consume({ context: fileExplorerContext, subscribe: true })
   @property({ attribute: false })
   accessor fileExplorerContext = DEFAULT_FILE_EXPLORER_CONTEXT
+
+  @consume({ context: providerContext, subscribe: true })
+  @property({ attribute: false })
+  accessor providerContext: ProviderContext = DEFAULT_PROVIDER_CONTEXT
 
   private _requireSourceContext () {
     if (!this.sourceContext) {
@@ -187,9 +197,10 @@ export default class SourceEditorCard extends WebComponent {
     const sourcePaneEditor = this._editorMount
     const sourceContext = this.sourceContext
     const explorerContext = this.fileExplorerContext
+    const store = this.providerContext.store
     if (!sourcePaneEditor || !sourceContext?.dataLoaded ||
       !explorerContext || explorerContext === DEFAULT_FILE_EXPLORER_CONTEXT ||
-      !explorerContext.store || !explorerContext.subjectUri) return
+      !store || !explorerContext.subjectUri) return
 
     this._initializing = true
     this._editorError = false
@@ -316,10 +327,10 @@ export default class SourceEditorCard extends WebComponent {
   private async saveBack () {
     const sourceContext = this._requireSourceContext()
 
-    const store = this.fileExplorerContext?.store as any
+    const store = this.providerContext.store as any
     const subjectUri = this.fileExplorerContext?.subjectUri
     if (!store || !subjectUri) {
-      throw new Error('The element is missing the required `fileExplorerContext.store` or `fileExplorerContext.subjectUri` property.')
+      throw new Error('The element is missing the required `providerContext.store` or `fileExplorerContext.subjectUri` property.')
     }
     const subject = new NamedNode(subjectUri)
     const fetcher = store.fetcher
@@ -388,10 +399,10 @@ export default class SourceEditorCard extends WebComponent {
     const { contentType } = sourceContext.editorMetadata
     const compactContentType = contentType?.split(';')[0]
     const { showError } = getStatusSection(this._statusRoot())
-    const store = this.fileExplorerContext?.store as any
+    const store = this.providerContext.store as any
     const subjectUri = this.fileExplorerContext?.subjectUri
     if (!store || !subjectUri) {
-      throw new Error('The element is missing the required `fileExplorerContext.store` or `fileExplorerContext.subjectUri` property.')
+      throw new Error('The element is missing the required `providerContext.store` or `fileExplorerContext.subjectUri` property.')
     }
     const subjectNode = new NamedNode(subjectUri)
 

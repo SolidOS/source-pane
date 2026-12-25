@@ -10,7 +10,14 @@ import { solidLogicSingleton } from 'solid-logic'
 import { sourceContext, SourceContext } from '../../primitives/context'
 import { SourcePaneState, EditorMetadata } from '../../types'
 import type SourceEditorCard from '../source-editor-card/SourceEditorCard'
-import { DEFAULT_FILE_EXPLORER_CONTEXT, fileExplorerContext, type FileExplorerContext } from 'solid-ui'
+import {
+  DEFAULT_FILE_EXPLORER_CONTEXT,
+  DEFAULT_PROVIDER_CONTEXT,
+  fileExplorerContext,
+  providerContext,
+  type FileExplorerContext,
+  type ProviderContext
+} from 'solid-ui'
 
 function createDefaultSourcePaneState(): SourcePaneState {
   return { 
@@ -59,6 +66,9 @@ export default class SourceProvider extends WebComponent {
 
   @consume({ context: fileExplorerContext, subscribe: true })
   accessor fileExplorerContext: FileExplorerContext = DEFAULT_FILE_EXPLORER_CONTEXT
+
+  @consume({ context: providerContext, subscribe: true })
+  accessor providerContext: ProviderContext = DEFAULT_PROVIDER_CONTEXT
 
   @state()
   accessor originalContent: string | undefined = undefined
