@@ -27,7 +27,7 @@ beforeAll(async () => {
   sourcePane = (await import('../src/sourcePane.ts')).default
 })
 
-function renderPaneIntoDocument () {
+function renderPaneIntoDocument (environment) {
   const container = document.createElement('div')
   const fileExplorer = {
     store: {},
@@ -49,7 +49,8 @@ function renderPaneIntoDocument () {
   const subject = { uri: 'https://janedoe.example/test.ttl' }
   const context = {
     dom: document,
-    session: { store }
+    session: { store },
+    environment
   }
   const rendered = sourcePane.render(subject, context)
   container.appendChild(rendered)
@@ -250,6 +251,12 @@ describe('source-pane', () => {
     })
     expect(rendered.getAttribute('aria-busy')).toBe('false')
     expect(fileExplorer.registerEditor).toHaveBeenCalledOnce()
+  })
+
+  it('exposes the pane-registry layout on the rendered source pane', () => {
+    const { rendered } = renderPaneIntoDocument({ layout: 'mobile' })
+
+    expect(rendered.dataset.layout).toBe('mobile')
   })
 
   it('reuses an existing dialogs root when rendering', async () => {

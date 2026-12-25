@@ -72,4 +72,16 @@
       margin-left: 0;
     }
   }
+
+}
+
+:host([data-layout='mobile']) {
+  section {
+    padding: 0;
+  }
+
+  .sourcePaneStatus {
+    width: 100%;
+    margin-left: 0;
+  }
 }
