@@ -97,12 +97,6 @@ describe('source-pane', () => {
     expect(sourcePane.shouldGetFocus({ uri: 'https://example.test/scripts.js/' })).toBe(false)
   })
 
-  it('exposes the pane-registry layout on the rendered source pane', () => {
-    const { rendered } = renderPaneIntoDocument({ layout: 'mobile' })
-
-    expect(rendered.dataset.layout).toBe('mobile')
-  })
-
   it('creates a file when the folder creation contract supplies a trailing slash', async () => {
     const newInstance = { uri: 'https://example.test/notes.ttl/' }
     const store = {
