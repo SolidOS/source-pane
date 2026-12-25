@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContextProvider } from '@lit/context'
-import { fileExplorerContext } from 'solid-ui'
+import { fileExplorerContext, providerContext } from 'solid-ui'
 
 const { fetchContentAndMetadata } = vi.hoisted(() => ({
   fetchContentAndMetadata: vi.fn()
@@ -43,9 +43,13 @@ function renderPaneIntoDocument (environment) {
     context: fileExplorerContext,
     initialValue: fileExplorer
   })
+  const store = { findTypeURIs: vi.fn(() => ({})) }
+  new ContextProvider(container, {
+    context: providerContext,
+    initialValue: { auth: {}, store }
+  })
   document.body.appendChild(container)
 
-  const store = { findTypeURIs: vi.fn(() => ({})) }
   const subject = { uri: 'https://janedoe.example/test.ttl' }
   const context = {
     dom: document,
@@ -267,11 +271,17 @@ describe('source-pane', () => {
     )
 
     expect(rendered.querySelector('solid-ui-dialogs-root')).toBeNull()
-    document.body.append(rendered)
+    const manager = document.createElement('div')
+    new ContextProvider(manager, {
+      context: providerContext,
+      initialValue: { auth: {}, store: {} }
+    })
+    manager.append(rendered)
+    document.body.append(manager)
     await customElements.whenDefined('source-pane-source-editor-card')
     await vi.waitFor(() => {
       expect(rendered.querySelector('source-pane-source-editor-card')).not.toBeNull()
     })
-    rendered.remove()
+    manager.remove()
   })
 })

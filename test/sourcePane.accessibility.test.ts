@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ContextProvider } from '@lit/context'
 import type { LitElement } from 'lit'
 import { LiveStore } from 'rdflib'
-import { fileExplorerContext } from 'solid-ui'
+import { DEFAULT_AUTH_CONTEXT, fileExplorerContext, providerContext } from 'solid-ui'
 import { axe } from 'vitest-axe'
 import { getStatusSection } from '../src/StatusSection'
 import type SourceEditorCard from '../src/components/source-editor-card/SourceEditorCard'
@@ -51,7 +51,6 @@ function createEditorCard () {
     updateMetadata: vi.fn()
   }
   const explorer = {
-    store: new LiveStore([]),
     subjectUri: source.resourceUri,
     pane: undefined,
     layout: 'desktop' as const,
@@ -65,6 +64,7 @@ function createEditorCard () {
   const manager = document.createElement('div')
   new ContextProvider(manager, { context: sourceContext, initialValue: source })
   new ContextProvider(manager, { context: fileExplorerContext, initialValue: explorer })
+  new ContextProvider(manager, { context: providerContext, initialValue: { auth: DEFAULT_AUTH_CONTEXT, store: new LiveStore([]) } })
   manager.append(card)
   document.body.append(manager)
   activeManagers.push(manager)

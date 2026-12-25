@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ContextProvider } from '@lit/context'
+import { providerContext } from 'solid-ui'
+import { graph } from 'rdflib'
 import sourcePane from '../src/sourcePane.ts'
 
 vi.mock('../src/components/source-editor-card/SourceEditorCard', () => {
@@ -6,11 +9,17 @@ vi.mock('../src/components/source-editor-card/SourceEditorCard', () => {
 })
 
 function createPane () {
+  const container = document.createElement('div')
+  new ContextProvider(container, {
+    context: providerContext,
+    initialValue: { auth: {}, store: graph() }
+  })
   const pane = sourcePane.render(
     { uri: 'https://example.test/notes.txt' },
     { dom: document, session: { store: {} } }
   )
-  document.body.append(pane)
+  container.append(pane)
+  document.body.append(container)
   return pane
 }
 

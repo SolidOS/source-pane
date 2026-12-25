@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContextProvider } from '@lit/context'
-import { DEFAULT_FILE_EXPLORER_CONTEXT, fileExplorerContext } from 'solid-ui'
+import { DEFAULT_FILE_EXPLORER_CONTEXT, DEFAULT_PROVIDER_CONTEXT, fileExplorerContext, providerContext } from 'solid-ui'
 import { solidLogicSingleton } from 'solid-logic'
 import { graph, sym } from 'rdflib'
 import { sourceContext } from '../src/primitives/context'
@@ -27,6 +27,10 @@ function deferred () {
     reject = rejectPromise
   })
   return { promise, resolve, reject }
+}
+
+function provideStore (manager, store) {
+  new ContextProvider(manager, { context: providerContext, initialValue: { auth: {}, store } })
 }
 
 beforeAll(async () => {
@@ -60,7 +64,6 @@ describe('source-pane-source-editor-card', () => {
     const store = graph()
     store.sym = sym
     card.fileExplorerContext = {
-      store,
       subjectUri: 'https://testingsolidos.solidcommunity.net/profile/card',
       pane: undefined,
       isDirty: false,
@@ -69,6 +72,7 @@ describe('source-pane-source-editor-card', () => {
       beginEditing: vi.fn(),
       setDirty: vi.fn()
     }
+    card.providerContext = { store, auth: {} }
 
     return card
   }
@@ -84,6 +88,7 @@ describe('source-pane-source-editor-card', () => {
       context: fileExplorerContext,
       initialValue: values.fileExplorerContext
     })
+    provideStore(manager, values.providerContext.store)
     const card = document.createElement('source-pane-source-editor-card')
     manager.append(card)
     document.body.append(manager)
@@ -111,6 +116,7 @@ describe('source-pane-source-editor-card', () => {
     const values = createCard()
     new ContextProvider(manager, { context: sourceContext, initialValue: values.sourceContext })
     const explorer = new ContextProvider(manager, { context: fileExplorerContext, initialValue: DEFAULT_FILE_EXPLORER_CONTEXT })
+    provideStore(manager, values.providerContext.store)
     const card = document.createElement('source-pane-source-editor-card')
     manager.append(card)
     document.body.append(manager)
@@ -130,6 +136,7 @@ describe('source-pane-source-editor-card', () => {
     const values = createCard()
     new ContextProvider(manager, { context: sourceContext, initialValue: values.sourceContext })
     new ContextProvider(manager, { context: fileExplorerContext, initialValue: values.fileExplorerContext })
+    provideStore(manager, values.providerContext.store)
     const card = document.createElement('source-pane-source-editor-card')
     manager.append(card)
     document.body.append(manager)
@@ -151,6 +158,7 @@ describe('source-pane-source-editor-card', () => {
     const card = document.createElement('source-pane-source-editor-card')
     card.sourceContext = values.sourceContext
     card.fileExplorerContext = values.fileExplorerContext
+    card.providerContext = values.providerContext
     document.body.append(card)
 
     await vi.waitFor(() => expect(card._editorError).toBe(true))
@@ -170,6 +178,7 @@ describe('source-pane-source-editor-card', () => {
     const values = createCard()
     new ContextProvider(manager, { context: sourceContext, initialValue: values.sourceContext })
     new ContextProvider(manager, { context: fileExplorerContext, initialValue: values.fileExplorerContext })
+    provideStore(manager, values.providerContext.store)
     const card = document.createElement('source-pane-source-editor-card')
     manager.append(card)
     document.body.append(manager)
@@ -204,6 +213,7 @@ describe('source-pane-source-editor-card', () => {
     const values = createCard()
     new ContextProvider(manager, { context: sourceContext, initialValue: values.sourceContext })
     new ContextProvider(manager, { context: fileExplorerContext, initialValue: values.fileExplorerContext })
+    provideStore(manager, values.providerContext.store)
     const card = document.createElement('source-pane-source-editor-card')
     const initialize = vi.spyOn(card, '_initializeEditor')
     manager.append(card)
@@ -228,15 +238,20 @@ describe('source-pane-source-editor-card', () => {
       .mockImplementationOnce(() => first.promise)
       .mockImplementationOnce(() => second.promise)
     const card = createCard()
+    const manager = document.createElement('div')
+    new ContextProvider(manager, { context: sourceContext, initialValue: card.sourceContext })
+    new ContextProvider(manager, { context: fileExplorerContext, initialValue: card.fileExplorerContext })
+    provideStore(manager, card.providerContext.store)
     const initialize = vi.spyOn(card, '_initializeEditor')
-    document.body.append(card)
+    manager.append(card)
+    document.body.append(manager)
     await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledOnce())
     const firstPending = initialize.mock.results[0].value
     const firstEditor = card.getEditor()
     const firstDirtyChanged = initializeEditor.mock.calls[0][4]
 
     card.remove()
-    document.body.append(card)
+    manager.append(card)
     await vi.waitFor(() => expect(initializeEditor).toHaveBeenCalledTimes(2))
     const secondPending = initialize.mock.results.at(-1).value
     const secondEditor = card.getEditor()
@@ -656,6 +671,9 @@ describe('source-pane-source-editor-card', () => {
     card._editorReady = true
     card.fileExplorerContext = {
       ...card.fileExplorerContext,
+    }
+    card.providerContext = {
+      auth: {},
       store: {
         fetcher: {
           webOperation,
@@ -752,9 +770,9 @@ describe('source-pane-source-editor-card', () => {
     card._editor = editor
     card._editorReady = true
     card.fileExplorerContext = {
-      ...card.fileExplorerContext,
-      store: { fetcher: { webOperation, load: vi.fn(async () => {}) } }
+      ...card.fileExplorerContext
     }
+    card.providerContext = { auth: {}, store: { fetcher: { webOperation, load: vi.fn(async () => {}) } } }
     document.body.appendChild(card)
     await card.updateComplete
     card.beginEditing()
@@ -772,9 +790,10 @@ describe('source-pane-source-editor-card', () => {
 
   it('throws when saving without the required file explorer context', async () => {
     const card = createCard()
-    card.fileExplorerContext = { store: undefined, subjectUri: undefined }
+    card.fileExplorerContext = { subjectUri: undefined }
+    card.providerContext = DEFAULT_PROVIDER_CONTEXT
 
-    await expect(card.saveBack()).rejects.toThrow('fileExplorerContext.store')
+    await expect(card.saveBack()).rejects.toThrow('missing solid-ui-provider')
   })
 
   it('returns focus to the editor after canceling changes', async () => {
