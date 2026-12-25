@@ -37,3 +37,7 @@
 .sourcePaneTextAreaError {
   color: var(--solid-ui-color-error, #b00020);
 }
+
+.sourcePane[data-layout='mobile'] .sourcePaneCompactButton {
+  min-width: 0;
+}

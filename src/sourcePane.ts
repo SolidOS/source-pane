@@ -108,6 +108,7 @@ const pane = {
     const statusId = `source-pane-status-${++nextSourcePaneStatusId}`
     const sourcePane = context.dom.createElement('div')
     sourcePane.setAttribute('class', 'sourcePane')
+    sourcePane.dataset.layout = context.environment?.layout ?? 'desktop'
     sourcePane.setAttribute('role', 'region')
     sourcePane.setAttribute('aria-label', `Source pane for ${subject.uri}`)
     sourcePane.setAttribute('aria-describedby', statusId)
@@ -132,7 +133,9 @@ const pane = {
       try {
         await import('./components/source-editor-card/SourceEditorCard')
         const sourceProvider = sourcePane.querySelector('source-pane-source-provider')
-        sourceProvider?.append(context.dom.createElement('source-pane-source-editor-card'))
+        const editorCard = context.dom.createElement('source-pane-source-editor-card')
+        editorCard.dataset.layout = context.environment?.layout ?? 'desktop'
+        sourceProvider?.append(editorCard)
         sourcePane.setAttribute('aria-busy', 'false')
       } catch (error) {
         logError('Failed to load source editor', { resourceUri: subject.uri, error })
