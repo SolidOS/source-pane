@@ -259,6 +259,12 @@ describe('source-pane', () => {
     expect(fileExplorer.registerEditor).toHaveBeenCalledOnce()
   })
 
+  it('exposes the pane-registry layout on the rendered source pane', () => {
+    const { rendered } = renderPaneIntoDocument({ layout: 'mobile' })
+
+    expect(rendered.dataset.layout).toBe('mobile')
+  })
+
   it('reuses an existing dialogs root when rendering', async () => {
     document.body.innerHTML = '<solid-ui-dialogs-root></solid-ui-dialogs-root>'
     const rendered = sourcePane.render(
